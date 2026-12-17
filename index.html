@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Housekeeping Daily Report Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <style>
+        /* Ajustes finos de impressão baseados no papel A4 */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+            }
+            .building-card {
+                page-break-inside: avoid !important;
+                border: 1px solid #cbd5e1 !important;
+                margin-bottom: 1.5rem !important;
+                box-shadow: none !important;
+            }
+            /* Esconde completamente a lista de quartos na impressão */
+            .rooms-dropdown {
+                display: none !important;
+            }
+            .arrow-icon {
+                display: none !important;
+            }
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 font-sans antialiased">
+
+    <div class="max-w-4xl mx-auto p-4 sm:p-6">
+        
+        <div class="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between bg-white p-5 rounded-2xl border border-slate-200 shadow-sm gap-4 mb-6">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-slate-900 text-white rounded-xl flex items-center justify-center font-bold text-lg shadow-inner">
+                    HK
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">Housekeeping Daily Report</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Selecione o arquivo extraído para ver a divisão de quartos</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <label class="cursor-pointer bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-sm py-2.5 px-4 rounded-xl transition border border-blue-200 inline-block text-center">
+                    <span>Selecionar Planilha Excel</span>
+                    <input type="file" id="excelInput" accept=".xlsx, .xls" class="hidden" onchange="handleFile(this)">
+                </label>
+                <button id="printBtn" onclick="window.print()" class="hidden bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm py-2.5 px-5 rounded-xl shadow transition-colors">
+                    Imprimir / Salvar PDF
+                </button>
+            </div>
+        </div>
+
+        <div id="reportContainer" class="print-container hidden">
+            
+            <div class="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Source File</span>
+                    <span id="fileNameLabel" class="text-base font-bold text-slate-800">Nome_do_Arquivo.xlsx</span>
+                </div>
+                <label class="no-print cursor-pointer bg-slate-50 hover:bg-slate-100 text-slate-600 font-medium text-xs py-2 px-3 rounded-lg transition border border-slate-200">
+                    Substituir arquivo
+                    <input type="file" accept=".xlsx, .xls" class="hidden" onchange="handleFile(this)">
+                </label>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+                    <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Report Date</span>
+                    <span id="statDate" class="text-xs font-bold text-slate-800 mt-1 block truncate">-</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+                    <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Total Buildings</span>
+                    <span id="statBuildings" class="text-2xl font-black text-slate-800 mt-1 block">0</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+                    <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Total Rooms</span>
+                    <span id="statRooms" class="text-2xl font-black text-slate-800 mt-1 block">0</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+                    <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Total Check Ins</span>
+                    <span id="statCheckIn" class="text-2xl font-black text-slate-800 mt-1 block">0</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm col-span-2 sm:col-span-1">
+                    <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Total Check Outs</span>
+                    <span id="statCheckOut" class="text-2xl font-black text-slate-800 mt-1 block text-slate-900">0</span>
+                </div>
+            </div>
+
+            <div id="buildingsList" class="space-y-4"></div>
+        </div>
+
+        <div id="emptyState" class="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-sm max-w-md mx-auto mt-12">
+            <svg class="mx-auto h-12 w-12 text-slate-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <h3 class="text-sm font-semibold text-slate-900">Nenhum relatório carregado</h3>
+            <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Insira sua planilha extraída para expandir os quartos por tipo de serviço.</p>
+        </div>
+
+    </div>
+
+    <script>
+        const CATEGORY_META = {
+            "Check In": { short: "Check In", dot: "#2f6fd1", badge: "bg-[#2f6fd1] text-white" },
+            "Check Out": { short: "Check Out", dot: "#e9c14b", badge: "bg-[#e9c14b] text-white" },
+            "Linen Change & Basic Clean": { short: "Linen Change", dot: "#3aa977", badge: "bg-[#3aa977] text-white" },
+            "Freshen Clean": { short: "Freshen Clean", dot: "#9b4dd1", badge: "bg-[#9b4dd1] text-white" },
+            "Check Out / Check In": { short: "Check Out / Check In", dot: "#dc3b3b", badge: "bg-[#dc3b3b] text-white" }
+        };
+
+        const CLEAN_TYPES = Object.keys(CATEGORY_META);
+
+        function classifyCleanType(raw) {
+            const n = String(raw || "").toLowerCase().trim();
+            if (!n) return null;
+            if (n.includes("check out / check in") || n.includes("coci") || n.includes("co / ci")) return "Check Out / Check In";
+            if (n.includes("freshen")) return "Freshen Clean";
+            if (n.includes("linen")) return "Linen Change & Basic Clean";
+            if (n.includes("check out") || n.includes("checkout") || n === "co") return "Check Out";
+            if (n.includes("check in") || n.includes("checkin") || n === "ci") return "Check In";
+            return null;
+        }
+
+        function toggleRoomsDropdown(id) {
+            const content = document.getElementById(id);
+            const arrow = document.getElementById('arrow-' + id);
+            if (!content) return;
+
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                content.classList.add('grid');
+                if (arrow) arrow.classList.add('rotate-180');
+            } else {
+                content.classList.remove('grid');
+                content.classList.add('hidden');
+                if (arrow) arrow.classList.remove('rotate-180');
+            }
+        }
+
+        async function handleFile(input) {
+            if (!input.files || input.files.length === 0) return;
+            const file = input.files[0];
+            document.getElementById("fileNameLabel").innerText = file.name;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false });
+                
+                if (rows.length < 2) return;
+
+                const headers = rows[0].map(h => String(h || "").trim());
+                const roomIdx = headers.indexOf("Room");
+                const cleanTypeIdx = headers.indexOf("Clean Type");
+                const dateIdx = headers.indexOf("Date of Report");
+
+                if (roomIdx === -1 || cleanTypeIdx === -1) {
+                    alert("Colunas cruciais não encontradas.");
+                    return;
+                }
+
+                let detectedDate = "-";
+                const buildingMap = new Map();
+                const globalTotals = { "Check In": 0, "Check Out": 0, "Linen Change & Basic Clean": 0, "Freshen Clean": 0, "Check Out / Check In": 0 };
+                let totalRooms = 0;
+
+                for (let i = 1; i < rows.length; i++) {
+                    const row = rows[i];
+                    const ct = classifyCleanType(row[cleanTypeIdx]);
+                    if (!ct) continue;
+
+                    const roomFull = String(row[roomIdx] || "").trim();
+                    if (!roomFull) continue;
+
+                    if (detectedDate === "-" && dateIdx !== -1 && row[dateIdx]) {
+                        if (row[dateIdx] instanceof Date) {
+                            detectedDate = row[dateIdx].toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+                        } else {
+                            detectedDate = String(row[dateIdx]);
+                        }
+                    }
+
+                    let building = roomFull;
+                    let roomShort = roomFull;
+                    if (roomFull.includes(",")) {
+                        const parts = roomFull.split(",");
+                        building = parts[0].trim();
+                        roomShort = parts.slice(1).join(",").trim();
+                    }
+
+                    if (!buildingMap.has(building)) {
+                        buildingMap.set(building, {
+                            name: building,
+                            roomsLists: { "Check In": [], "Check Out": [], "Linen Change & Basic Clean": [], "Freshen Clean": [], "Check Out / Check In": [] },
+                            total: 0,
+                            kingAptsCount: 0,
+                            singleAptsCount: 0,
+                            hasStudios: false,
+                            processedApts: new Set(),
+                            processedVisualRooms: new Set() 
+                        });
+                    }
+
+                    const bData = buildingMap.get(building);
+                    let displayRoomName = roomShort;
+
+                    if (building.toLowerCase().includes("ucd village") && roomShort.toLowerCase().includes("studio")) {
+                        bData.hasStudios = true;
+                        
+                        const aptMatch = roomShort.match(/apt\s*(\d+)/i);
+                        if (aptMatch && aptMatch[1]) {
+                            const aptNumberString = aptMatch[1].trim();
+                            const aptNumber = parseInt(aptNumberString, 10);
+                            const floor = Math.floor(aptNumber / 100);
+
+                            if (floor <= 4) {
+                                displayRoomName = roomShort + " (x2)";
+                            } else if (floor >= 5) {
+                                displayRoomName = roomShort + " (King)";
+                            }
+
+                            if (!bData.processedApts.has(aptNumberString)) {
+                                bData.processedApts.add(aptNumberString);
+                                if (floor <= 4) {
+                                    bData.singleAptsCount += 1;
+                                } else if (floor >= 5) {
+                                    bData.kingAptsCount += 1;
+                                }
+                            }
+                        }
+                    }
+
+                    const visualUniqueKey = ct + "||" + displayRoomName;
+                    if (bData.processedVisualRooms.has(visualUniqueKey)) {
+                        continue; 
+                    }
+                    
+                    bData.processedVisualRooms.add(visualUniqueKey);
+                    bData.roomsLists[ct].push(displayRoomName);
+
+                    bData.total++;
+                    globalTotals[ct]++;
+                    totalRooms++;
+                }
+
+                const sortedBuildings = Array.from(buildingMap.values()).sort((a, b) => 
+                    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+                );
+
+                // MODIFICAÇÃO: Filtra os prédios ativos (que possuem total maior que 0) para atualizar o contador global do topo
+                const activeBuildingsCount = sortedBuildings.filter(b => b.total > 0).length;
+
+                document.getElementById("statDate").innerText = detectedDate;
+                document.getElementById("statBuildings").innerText = activeBuildingsCount; // Mostra apenas prédios com tarefas
+                document.getElementById("statRooms").innerText = totalRooms;
+                document.getElementById("statCheckIn").innerText = globalTotals["Check In"];
+                document.getElementById("statCheckOut").innerText = globalTotals["Check Out"];
+
+                const listContainer = document.getElementById("buildingsList");
+                listContainer.innerHTML = "";
+
+                sortedBuildings.forEach((b, bIdx) => {
+                    // MODIFICAÇÃO CRUCIAL: Se o prédio não tiver nenhuma tarefa (zerado), ignora e não joga o HTML dele na tela
+                    if (b.total === 0) {
+                        return;
+                    }
+
+                    let blocksHtml = "";
+                    let bedSummaryHtml = "";
+
+                    if (b.hasStudios) {
+                        const totalSingleBeds = b.singleAptsCount * 2;
+                        const totalKingBeds = b.kingAptsCount * 1;
+
+                        bedSummaryHtml = `
+                            <div class="grid grid-cols-2 gap-3 mb-4 bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                                <div class="bg-white border border-slate-100 rounded-lg p-2 shadow-sm">
+                                    <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Camas Single (Andar 0-4)</span>
+                                    <span class="text-xl font-black text-blue-600">${totalSingleBeds}</span>
+                                    <span class="text-[10px] text-slate-400 block mt-0.5">(${b.singleAptsCount} studios únicos × 2)</span>
+                                </div>
+                                <div class="bg-white border border-slate-100 rounded-lg p-2 shadow-sm">
+                                    <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Camas King (Andar 5+)</span>
+                                    <span class="text-xl font-black text-purple-600">${totalKingBeds}</span>
+                                    <span class="text-[10px] text-slate-400 block mt-0.5">(${b.kingAptsCount} studios únicos)</span>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    CLEAN_TYPES.forEach((type, tIdx) => {
+                        const meta = CATEGORY_META[type];
+                        const roomsArray = b.roomsLists[type];
+                        const count = roomsArray.length;
+                        const hasRooms = count > 0;
+                        const dropdownId = `dropdown-${bIdx}-${tIdx}`;
+
+                        let roomsBadgesHtml = "";
+                        roomsArray.forEach(roomName => {
+                            roomsBadgesHtml += `
+                                <div class="bg-slate-50 border border-slate-200 text-slate-700 rounded-lg p-2 font-mono text-[11px] font-medium shadow-sm text-center">
+                                    ${roomName}
+                                </div>
+                            `;
+                        });
+
+                        blocksHtml += `
+                            <div class="border border-slate-100 rounded-xl overflow-hidden shadow-sm bg-white">
+                                <div 
+                                    ${hasRooms ? `onclick="toggleRoomsDropdown('${dropdownId}')"` : ''} 
+                                    class="flex justify-between items-center px-4 py-3 select-none transition-colors ${hasRooms ? 'cursor-pointer hover:bg-slate-50' : 'opacity-60'}"
+                                >
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-3 h-3 rounded-full inline-block" style="background-color: ${meta.dot}"></span>
+                                        <span class="text-sm font-semibold text-slate-700">${meta.short}</span>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <span class="text-xs font-black px-3 py-1 rounded-full ${meta.badge}">
+                                            ${count}
+                                        </span>
+                                        ${hasRooms ? `
+                                            <svg id="arrow-${dropdownId}" class="arrow-icon w-4 h-4 text-slate-400 transform transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        ` : '<div class="w-4"></div>'}
+                                    </div>
+                                </div>
+
+                                ${hasRooms ? `
+                                    <div id="${dropdownId}" class="rooms-dropdown hidden grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50/50 border-t border-slate-100 p-3">
+                                        ${roomsBadgesHtml}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `;
+                    });
+
+                    listContainer.innerHTML += `
+                        <div class="building-card bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
+                                <h3 class="font-extrabold text-base text-slate-800 tracking-tight">${b.name}</h3>
+                                <span class="bg-slate-900 text-white text-xs font-bold px-3 py-1 rounded-full shadow-sm">${b.total} tarefas</span>
+                            </div>
+                            ${bedSummaryHtml}
+                            <div class="space-y-2.5">
+                                ${blocksHtml}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                document.getElementById("emptyState").classList.add("hidden");
+                document.getElementById("reportContainer").classList.remove("hidden");
+                document.getElementById("printBtn").classList.remove("hidden");
+            };
+            reader.readAsArrayBuffer(file);
+        }
+    </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
